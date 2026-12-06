@@ -42,6 +42,7 @@ All of this lives in `src/srs/` and the record helpers (`src/session/record.ts`)
   - 选一选/用一用's first answer of the day;
   - the 组词 meaning credit from 写一写. That credit is from writing, which is production. It therefore counts as produced for its own rating (Good when right), and doesn't need a prior pass.
 - **"Produced"** means the word has a passed `write`, `say` or `sentence` card (`card.passed` set).
+  - **Read-only words (2026-12-06):** some words his course never has him write (`writeable` false, no `write` card). Reading in context on two days counts as their proof: a passed `meaning` (Use) card, or a passed `understand` card when Use can't be asked of the word. Before this change, only a Say or 说一句 take the parent confirmed counted. While takes waited, every right reading tap on about half his characters rated Hard.
 - **The rule:**
 
   | Answer | Not yet produced | Produced |
