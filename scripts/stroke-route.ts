@@ -23,6 +23,6 @@ async function fulfil(route: Route): Promise<void> {
 }
 
 /** Answers the app's stroke-data fetches from the hanzi-writer-data package (same version as the CDN's). */
-export function serveStrokeData(target: BrowserContext | Page): Promise<void> {
-  return target.route(STROKE_CDN, fulfil);
+export async function serveStrokeData(target: BrowserContext | Page): Promise<void> {
+  await target.route(STROKE_CDN, fulfil); // Playwright 1.65 hands back a Disposable; the route stays for the page's life
 }
