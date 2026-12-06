@@ -7,6 +7,7 @@ import { seededKnownCard } from '../srs/scheduler';
 import { freshDb, makeWord, markProduced } from '../test/fixtures';
 import { beginNewWord, isProduced, lessonSlowLines, recordHear, recordMeaning, recordRecognition, recordUnderstand, recordUse, recordWriting, recordWrittenMeaning } from './record';
 import { recordSayTake, recordSentenceTake, reviewTake } from './say';
+import { canAskRung } from '../ladder/rungs';
 
 type Db = Awaited<ReturnType<typeof freshDb>>;
 const day1 = new Date(2026, 9, 13, 9);
@@ -25,6 +26,57 @@ describe('produced (spec §3.1)', () => {
       await putCards(db2, [{ id: `b:大:${kind}`, wordId: 'b:大', kind, fsrs: seededKnownCard(day1), passed: day1.getTime() }]);
       expect(await isProduced(db2, 'b:大')).toBe(true);
     }
+  });
+});
+
+describe('a read-only word is produced by its in-context pass (read-only proof, 2026-12-06)', () => {
+  // a word his course never has him write has no write card, so before this only a Say or 说一句 take the parent confirmed
+  // could stop its right reading taps rating Hard
+  const passedCard = (wordId: string, kind: 'meaning' | 'understand' | 'recognise') =>
+    ({ id: `${wordId}:${kind}`, wordId, kind, fsrs: seededKnownCard(day1), passed: day1.getTime() });
+  const inSentence = [{ text: '我看见一只虫在叶子上。', pinyin: 'x' }];
+  const readOnly = makeWord('虫', { writeable: false, sentences: inSentence });
+  it('a passed Use card makes it produced, no parent check needed', async () => {
+    const db = await freshDb();
+    expect(canAskRung(readOnly, 'use')).toBe(true);
+    await putWords(db, [readOnly]);
+    await putCards(db, [passedCard('b:虫', 'recognise')]);
+    expect(await isProduced(db, 'b:虫')).toBe(false); // reading alone is still a tap
+    await putCards(db, [passedCard('b:虫', 'meaning')]);
+    expect(await isProduced(db, 'b:虫')).toBe(true);
+  });
+  it("one it can't ask Use of: a passed Understand card makes it produced", async () => {
+    const db = await freshDb();
+    const noUse = makeWord('㐀', { writeable: false });
+    expect(canAskRung(noUse, 'use')).toBe(false);
+    await putWords(db, [noUse]);
+    await putCards(db, [passedCard('b:㐀', 'understand')]);
+    expect(await isProduced(db, 'b:㐀')).toBe(true);
+  });
+  it('one it can ask Use of: an Understand pass alone is not enough (hearing is not reading)', async () => {
+    const db = await freshDb();
+    await putWords(db, [readOnly]);
+    await putCards(db, [passedCard('b:虫', 'understand')]);
+    expect(await isProduced(db, 'b:虫')).toBe(false);
+  });
+  it('a word he writes still needs a write, Say or 说一句 pass', async () => {
+    const db = await freshDb();
+    await putWords(db, [makeWord('虫', { writeable: true, sentences: inSentence })]);
+    await putCards(db, [passedCard('b:虫', 'meaning'), passedCard('b:虫', 'understand')]);
+    expect(await isProduced(db, 'b:虫')).toBe(false);
+  });
+  it('a character with a write card is not read-only, even if its course no longer lists it', async () => {
+    const db = await freshDb();
+    await putWords(db, [readOnly]);
+    await putCards(db, [passedCard('b:虫', 'meaning'), { id: 'b:虫:write', wordId: 'b:虫', kind: 'write', fsrs: seededKnownCard(day1) }]);
+    expect(await isProduced(db, 'b:虫')).toBe(false);
+  });
+  it('his next right reading tap on it is Good', async () => {
+    const db = await freshDb();
+    await putWords(db, [readOnly]);
+    await putCards(db, [passedCard('b:虫', 'meaning')]);
+    await recordRecognition(db, 'b:虫', { correct: true, responseMs: 1500 }, day4);
+    expect((await lastLog(db)).rating).toBe(Rating.Good);
   });
 });
 

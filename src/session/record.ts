@@ -56,10 +56,20 @@ async function reviewCard(db: AppDb, wordId: string, kind: CardKind, rating: Gra
   return { card, before: snapshot(was, now) };
 }
 
-/** Produced (spec §3.1): the word has a passed write, Say or 说一句 card. */
+/**
+ * Produced (spec §3.1): the word has a passed write, Say or 说一句 card. A word his course never has him write (not writeable, no
+ * write card) is only ever asked to be read, so reading it in context on two days is its proof (read-only proof, 2026-12-06): its
+ * Use card passed, or, for a word that can't be asked Use, its Understand card. Before, only a take the parent confirmed could
+ * prove it, and while takes waited, every right reading tap on about half his characters rated Hard.
+ */
 export async function isProduced(db: AppDb, wordId: string): Promise<boolean> {
-  const cards = await Promise.all((['write', 'say', 'sentence'] as const).map((k) => getCard(db, `${wordId}:${k}`)));
-  return cards.some((c) => c?.passed !== undefined);
+  const [write, say, sentence] = await Promise.all((['write', 'say', 'sentence'] as const).map((k) => getCard(db, `${wordId}:${k}`)));
+  if ([write, say, sentence].some((c) => c?.passed !== undefined)) return true;
+  if (write) return false; // a character with a write card proves itself by writing
+  const word = await findWord(db, wordId);
+  if (!word || word.writeable) return false;
+  const proof = canAskRung(word, 'use') ? 'meaning' : 'understand';
+  return (await getCard(db, `${wordId}:${proof}`))?.passed !== undefined;
 }
 
 /** A list word's card reviewed in Review state before FSRS scheduled it (its due was brought forward for an active list). */
